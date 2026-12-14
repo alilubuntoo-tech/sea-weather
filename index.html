@@ -70,6 +70,9 @@
   [dir=rtl] .safe { border-left:0; border-right:8px solid var(--muted); }
   [dir=rtl] .warn { border-left:0; border-right:8px solid #fb8c00; }
   #beachInfo { font-size:.8rem; }
+  #cameraCard { margin-bottom:10px; }
+  #cameraLinks { display:grid; gap:8px; margin:8px 0; }
+  #cameraLinks a { display:block; padding:12px; border-radius:12px; background:var(--accent); color:#fff; text-align:center; text-decoration:none; font-weight:600; }
 </style>
 </head>
 <body>
@@ -78,6 +81,13 @@
 <div class="bar">
   <select id="place"></select>
   <button id="refresh" data-t="refresh">Refresh</button>
+</div>
+
+<div class="card" id="cameraCard" hidden>
+  <div class="label" id="cameraTitle"></div>
+  <div class="sub" id="cameraBeach"></div>
+  <div id="cameraLinks"></div>
+  <div class="sub" id="cameraNote"></div>
 </div>
 
 <div class="card warn" id="ims">
@@ -476,6 +486,44 @@ function fillPlaces() {
 }
 const beach = () => beachById[placeSel.value];
 
+// ---- External beach camera pages (no embedded or copied footage) ----
+const BEACH_CAMERAS = {
+  "Sokolov": [["GoSurf", "https://gosurf.co.il/cameras/sokolov"]],
+  "Bat Galim": [["BeachCam", "https://beachcam.co.il/en/batgalim.html"], ["GoSurf", "https://gosurf.co.il/cameras/haifa-casino-bat-galim"]],
+  "Ma'agan Michael": [["GoSurf", "https://gosurf.co.il/cameras/maagan-michael"]],
+  "Sdot Yam": [["GoSurf", "https://gosurf.co.il/cameras/sdot-yam"]],
+  "Givat Olga": [["GoSurf", "https://gosurf.co.il/cameras/olga"]],
+  "Zvulun": [["BeachCam", "https://beachcam.co.il/en/zvulun.html"]],
+  "Hilton": [["BeachCam", "https://beachcam.co.il/en/yamit.html"]],
+  "Gordon": [["GoSurf", "https://gosurf.co.il/cameras/tel-aviv-gordon"]],
+  "Rishon LeZion Beach": [["GoSurf", "https://gosurf.co.il/cameras/rishon-lezion"]],
+  "Hakshatot": [["GoSurf", "https://gosurf.co.il/cameras/ashdod-kshatot"]]
+};
+const CAMERA_TXT = {
+  en: ["Beach cameras", "Open live camera", "Opens the provider’s website. Stream availability may vary; cameras do not establish that swimming is safe."],
+  he: ["מצלמות חוף", "פתיחת מצלמה בשידור חי", "נפתח אתר הספק. זמינות השידור עשויה להשתנות; מצלמות אינן קובעות אם הרחצה בטוחה."],
+  ar: ["كاميرات الشاطئ", "فتح البث المباشر", "يفتح موقع مزود البث. قد يتغير توفر البث؛ لا تثبت الكاميرات أن السباحة آمنة."],
+  ru: ["Камеры на пляже", "Открыть прямую трансляцию", "Откроется сайт поставщика. Трансляция может быть недоступна; камера не гарантирует безопасность купания."]
+};
+function showBeachCameras() {
+  const b = beach();
+  const links = b ? BEACH_CAMERAS[b[1]] || [] : [];
+  const card = $("cameraCard"), list = $("cameraLinks");
+  list.replaceChildren();
+  card.hidden = !links.length;
+  if (!links.length) return;
+  const [title, action, note] = CAMERA_TXT[LANG] || CAMERA_TXT.en;
+  $("cameraTitle").textContent = title;
+  $("cameraBeach").textContent = beachName(b);
+  $("cameraNote").textContent = note;
+  for (const [provider, url] of links) {
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = "📹 " + action + " · " + provider + " ↗";
+    list.appendChild(a);
+  }
+}
+
 function applyLang() {
   const html = document.documentElement;
   html.lang = LANG; html.dir = (LANG === "he" || LANG === "ar") ? "rtl" : "ltr";
@@ -485,6 +533,7 @@ function applyLang() {
   $("fbText").placeholder = T("fbPh");
   $("imsLink").href = "https://ims.gov.il/" + (LANG === "he" ? "he" : "en") + "/IMSWarnings";
   fillPlaces();
+  showBeachCameras();
 }
 langSel.onchange = () => { LANG = langSel.value; store.set("lang", LANG); applyLang(); load(); stTick(); if ($("owPanel").style.display !== "none") owLoad(); if ($("ctPanel").style.display !== "none") ctLoad(); };
 applyLang();
@@ -496,6 +545,7 @@ let lastW = null, lastM = null;
 
 async function load() {
   const b = beach(); store.set("place", b[1]);
+  showBeachCameras();
   const [lat, lon, slat, slon] = [b[5], b[6], b[7], b[8]];
   $("status").textContent = T("loading");
   showBeachInfo(b); showJelly(b); showIms();
